@@ -191,6 +191,7 @@ def _get_mu_log_sigma_pattern(dim):
 
 
 class MFGaussian(ApproximationFamily):
+
     def __init__(self, dim, seed=1):
         """Create mean field Gaussian approximation family.
 
@@ -206,37 +207,66 @@ class MFGaussian(ApproximationFamily):
     def sample(self, var_param, n_samples, seed=None):
         my_rs = self._rs if seed is None else npr.RandomState(seed)
         param_dict = self._pattern.fold(var_param)
-        return param_dict['mu'] +  np.exp(param_dict['log_sigma']) * my_rs.randn(n_samples, self.dim)
+        return param_dict['mu'] + np.exp(param_dict['log_sigma']) * my_rs.randn(n_samples, self.dim)
 
     def _entropy(self, var_param):
         param_dict = self._pattern.fold(var_param)
-        return 0.5 * self.dim * (1.0 + np.log(2*np.pi)) + np.sum(param_dict['log_sigma'])
+        # Entropy of multivariate Gaussian with diagonal covariance
+        # H = 0.5 * (d * log(2*pi*e) + log(det(Sigma)))
+        # For diagonal Sigma, log(det(Sigma)) = sum(log(sigma_i^2)) = 2 * sum(log_sigma)
+        return 0.5 * (self.dim * np.log(2 * np.pi * np.e) + 2 * np.sum(param_dict['log_sigma']))
 
     def _kl(self, var_param0, var_param1):
         param_dict0 = self._pattern.fold(var_param0)
         param_dict1 = self._pattern.fold(var_param1)
-        mean_diff = param_dict0['mu'] - param_dict1['mu']
-        log_stdev_diff = param_dict0['log_sigma'] - param_dict1['log_sigma']
-        return .5 * np.sum(  np.exp(2*log_stdev_diff)
-                           + mean_diff**2 / np.exp(2*param_dict1['log_sigma'])
-                           - 2*log_stdev_diff
-                           - 1)
+        
+        mu0, log_sigma0 = param_dict0['mu'], param_dict0['log_sigma']
+        mu1, log_sigma1 = param_dict1['mu'], param_dict1['log_sigma']
+        
+        sigma0_sq = np.exp(2 * log_sigma0)
+        sigma1_sq = np.exp(2 * log_sigma1)
+        
+        # KL divergence between two multivariate Gaussians with diagonal covariance
+        # KL = 0.5 * (tr(Sigma1^-1 * Sigma0) + (mu1-mu0)^T * Sigma1^-1 * (mu1-mu0) - d + log(det(Sigma1)/det(Sigma0)))
+        kl = 0.5 * (np.sum(sigma0_sq / sigma1_sq) + 
+                    np.sum((mu1 - mu0)**2 / sigma1_sq) - 
+                    self.dim + 
+                    2 * np.sum(log_sigma1 - log_sigma0))
+        return kl
 
     def log_density(self, x, var_param):
+        if x.ndim == 1:
+            x = x[np.newaxis, :]
         param_dict = self._pattern.fold(var_param)
-        return mvn.logpdf(x, param_dict['mu'], np.diag(np.exp(2*param_dict['log_sigma'])))
+        mu = param_dict['mu']
+        log_sigma = param_dict['log_sigma']
+        
+        # Log density of multivariate Gaussian with diagonal covariance
+        # log p(x) = -0.5 * (d*log(2*pi) + sum(log(sigma_i^2)) + sum((x_i-mu_i)^2/sigma_i^2))
+        log_prob = -0.5 * (self.dim * np.log(2 * np.pi) + 
+                          2 * np.sum(log_sigma) + 
+                          np.sum((x - mu)**2 / np.exp(2 * log_sigma), axis=-1))
+        return log_prob
 
     def mean_and_cov(self, var_param):
         param_dict = self._pattern.fold(var_param)
-        return param_dict['mu'], np.diag(np.exp(2*param_dict['log_sigma']))
+        mu = param_dict['mu']
+        cov = np.diag(np.exp(2 * param_dict['log_sigma']))
+        return mu, cov
 
     def _pth_moment(self, var_param, p):
         param_dict = self._pattern.fold(var_param)
-        vars = np.exp(2*param_dict['log_sigma'])
+        sigma = np.exp(param_dict['log_sigma'])
+        
         if p == 2:
-            return np.sum(vars)
-        else:  # p == 4
-            return 2*np.sum(vars**2) + np.sum(vars)**2
+            # E[|X|^2] = E[X^2] = Var(X) + E[X]^2 for each component
+            return np.sum(sigma**2 + param_dict['mu']**2)
+        elif p == 4:
+            # E[|X|^4] for Gaussian: 3*sigma^4 + 6*sigma^2*mu^2 + mu^4 for each component
+            mu = param_dict['mu']
+            return np.sum(3 * sigma**4 + 6 * sigma**2 * mu**2 + mu**4)
+        else:
+            raise ValueError(f'p = {p} is not supported')
 
     def supports_pth_moment(self, p):
         return p in [2, 4]
