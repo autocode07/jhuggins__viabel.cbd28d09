@@ -285,9 +285,6 @@ class MFStudentT(ApproximationFamily):
         else:  # p == 4
             return c**2*(2*(df-1)/(df-4)*np.sum(scales**4) + np.sum(scales**2)**2)
 
-    def supports_pth_moment(self, p):
-        return p in [2, 4] and p < self.df
-
     @property
     def df(self):
         return self._df
