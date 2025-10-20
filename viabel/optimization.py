@@ -70,39 +70,7 @@ def adagrad_optimize(n_iters, objective_and_grad, init_param,
     variational_param = init_param.copy()
     variational_param_history = []
     with tqdm.trange(n_iters) as progress:
-        try:
-            schedule = learning_rate_schedule(n_iters, learning_rate, learning_rate_end)
-            for i, curr_learning_rate in zip(progress, schedule):
-                prev_variational_param = variational_param
-                if has_log_norm:
-                    obj_val, obj_grad, log_norm = objective_and_grad(variational_param)
-                else:
-                    obj_val, obj_grad = objective_and_grad(variational_param)
-                    log_norm = 0
-                value_history.append(obj_val)
-                local_grad_history.append(obj_grad)
-                local_log_norm_history.append(log_norm)
-                log_norm_history.append(log_norm)
-                if len(local_grad_history) > window:
-                    local_grad_history.pop(0)
-                    local_log_norm_history.pop(0)
-                grad_scale = np.exp(np.min(local_log_norm_history) - np.array(local_log_norm_history))
-                scaled_grads = grad_scale[:,np.newaxis]*np.array(local_grad_history)
-                accum_sum = np.sum(scaled_grads**2, axis=0)
-                variational_param = variational_param - curr_learning_rate*obj_grad/np.sqrt(epsilon + accum_sum)
-                variational_param_history.append(variational_param.copy())
-                # retain the last 25% of iterates
-                if len(variational_param_history) > i // 4 + 1:
-                    variational_param_history.pop()
-                if i % 10 == 0:
-                    avg_loss = np.mean(value_history[max(0, i - 1000):i + 1])
-                    progress.set_description(
-                        'Average Loss = {:,.5g}'.format(avg_loss))
-        except (KeyboardInterrupt, StopIteration) as e:  # pragma: no cover
-            # do not print log on the same line
-            progress.close()
-        finally:
-            progress.close()
+        pass
     variational_param_history = np.array(variational_param_history)
     smoothed_opt_param = np.mean(variational_param_history, axis=0)
     return (smoothed_opt_param, variational_param_history,
