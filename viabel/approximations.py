@@ -300,7 +300,7 @@ def _get_mu_sigma_pattern(dim):
     return ms_pattern
 
 
-class MultivariateT(ApproximationFamily):
+class MultivariateT():
     def __init__(self, dim, df, seed=1):
         if df <= 2:
             raise ValueError('df must be greater than 2')
