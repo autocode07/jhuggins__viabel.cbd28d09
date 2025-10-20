@@ -348,7 +348,3 @@ class MultivariateT(ApproximationFamily):
 
     def supports_pth_moment(self, p):
         return p in [2, 4] and p < self.df
-
-    @property
-    def df(self):
-        return self._df
