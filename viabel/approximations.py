@@ -327,7 +327,8 @@ class MultivariateT(ApproximationFamily):
         return .5*np.log(np.linalg.det(param_dict['Sigma']))
 
     def log_density(self, x, var_param):
-        return self._log_density(var_param, x)
+        """TODO: Implement this function"""
+        pass
 
     def mean_and_cov(self, var_param):
         param_dict = self._pattern.fold(var_param)
