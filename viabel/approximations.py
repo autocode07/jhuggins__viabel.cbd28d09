@@ -242,7 +242,7 @@ class MFGaussian(ApproximationFamily):
         return p in [2, 4]
 
 
-class MFStudentT(ApproximationFamily):
+class MFStudentT():
     def __init__(self, dim, df, seed=1):
         if df <= 2:
             raise ValueError('df must be greater than 2')
