@@ -125,19 +125,30 @@ def wasserstein_bounds(d2, samples=None, moment_bound_fn=None):
     -------
     results : `dict`
         contains the following bounds: `W1`, `W2`."""
-    results = dict()
-    if moment_bound_fn is None:
-        if samples is None:
-            raise ValueError('must provides samples if moment_bound_fn not given')
+    results = {}
+    
+    # Get moment bounds
+    if moment_bound_fn is not None:
+        M2 = moment_bound_fn(2)
+        M4 = moment_bound_fn(4)
+    elif samples is not None:
         samples = np.asarray(samples)
-        if samples.ndim == 1:
-            samples = samples[:,np.newaxis]
-        sample_mean = np.mean(samples, axis=0, keepdims=True)
-        centered_samples = samples - sample_mean
-        moment_bound_fn = lambda p: np.mean(np.sum(centered_samples**p, axis=1))
-    for p in [1, 2]:
-        Cp = moment_bound_fn(2*p)
-        results['W{}'.format(p)] = 2 * Cp**(.5/p) * np.expm1(d2)**(.5/p)
+        # Compute empirical moment bounds
+        # For p-th moment: min_y E[(x_i - y)^p] is achieved at y = mean for p=2
+        # and the minimum value is the p-th central moment
+        centered_samples = samples - np.mean(samples, axis=0)
+        M2 = np.mean(np.sum(centered_samples**2, axis=1))  # 2nd central moment
+        M4 = np.mean(np.sum(centered_samples**2, axis=1)**2)  # 4th moment of the norm
+    else:
+        raise ValueError("Either samples or moment_bound_fn must be provided")
+    
+    # Compute Wasserstein bounds using the 2-divergence
+    # W1 bound: W1 <= sqrt(2 * d2 * M2)
+    results['W1'] = np.sqrt(2 * d2 * M2)
+    
+    # W2 bound: W2 <= (2 * d2 * M4)^(1/4)
+    results['W2'] = (2 * d2 * M4)**(1/4)
+    
     return results
 
 
