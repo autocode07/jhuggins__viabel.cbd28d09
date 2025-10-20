@@ -233,10 +233,6 @@ class MFGaussian(ApproximationFamily):
     def _pth_moment(self, var_param, p):
         param_dict = self._pattern.fold(var_param)
         vars = np.exp(2*param_dict['log_sigma'])
-        if p == 2:
-            return np.sum(vars)
-        else:  # p == 4
-            return 2*np.sum(vars**2) + np.sum(vars)**2
 
     def supports_pth_moment(self, p):
         return p in [2, 4]
